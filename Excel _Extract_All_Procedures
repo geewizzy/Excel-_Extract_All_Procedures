@@ -1,0 +1,73 @@
+Sub Extract_All_Procedures_From_Files()
+Dim fso As Object
+Dim folder As Object
+Dim file As Object
+Dim ts As Object
+Dim outFile As Object
+Dim line As String
+Dim procText As String
+Dim inProc As Boolean
+Dim exportPath As String
+Dim outputPath As String
+'
+'
+' *** SET YOUR EXPORT FOLDER HERE ***
+exportPath = "C:\VBA_Export\"   ' <-- your folder with modules
+'
+'
+' *** OUTPUT FILE ***
+outputPath = exportPath & "ALL_PROCEDURES.txt"
+Set fso = CreateObject("Scripting.FileSystemObject")
+Set folder = fso.GetFolder(exportPath)
+Set outFile = fso.CreateTextFile(outputPath, True)
+outFile.WriteLine "=== ALL EXTRACTED PROCEDURES ==="
+outFile.WriteLine ""
+For Each file In folder.Files
+' Only process code files
+Select Case LCase(fso.GetExtensionName(file.Name))
+Case "bas", "cls", "frm"
+Set ts = fso.OpenTextFile(file.Path, 1)
+inProc = False
+procText = ""
+Do Until ts.AtEndOfStream
+line = ts.ReadLine
+' Detect start of a procedure
+If LCase(Left(Trim(line), 4)) = "sub " _
+Or LCase(Left(Trim(line), 8)) = "function" _
+Or LCase(Left(Trim(line), 12)) = "property get" _
+Or LCase(Left(Trim(line), 12)) = "property let" _
+Or LCase(Left(Trim(line), 12)) = "property set" Then
+' If we were already inside a procedure, write it out
+If inProc Then
+outFile.WriteLine procText
+outFile.WriteLine String(80, "-")
+procText = ""
+End If
+inProc = True
+procText = "### MODULE: " & file.Name & vbCrLf & line & vbCrLf
+ElseIf inProc Then
+procText = procText & line & vbCrLf
+End If
+' Detect end of procedure
+If inProc Then
+If LCase(Trim(line)) = "end sub" _
+Or LCase(Trim(line)) = "end function" _
+Or LCase(Trim(line)) = "end property" Then
+outFile.WriteLine procText
+outFile.WriteLine String(80, "-")
+procText = ""
+inProc = False
+End If
+End If
+Loop
+ts.Close
+' If file ended while still inside a procedure
+If inProc Then
+outFile.WriteLine procText
+outFile.WriteLine String(80, "-")
+End If
+End Select
+Next file
+outFile.Close
+MsgBox "Done! All procedures saved to: " & outputPath
+End Sub
